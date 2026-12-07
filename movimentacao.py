@@ -1,4 +1,6 @@
 import config as c
+import metodos as metodo_banco
+from datetime import datetime
 
 def ler_horario(mensagem):
 
@@ -46,28 +48,25 @@ def entrada_veiculos():
         modelo = input("Modelo do automóvel: ").strip()
         cor = input("Cor do veículo: ").strip()
 
-        horario = ler_horario("Horário de entrada (HH:MM): ")
-        if horario is None:
+        texto = input("Horário de entrada (HH:MM):")
+        horario_entrada = datetime.strptime(texto, "%H:%M").time()
+
+
+        if horario_entrada is None:
             continue
-        if horario < c.ABERTURA:
+        if horario_entrada < c.ABERTURA:
             print("\033[1;31mO estacionamento só abre às 06:00!\033[m")
             continue
-        if horario >= c.FECHAMENTO:
+        if horario_entrada >= c.FECHAMENTO:
             print("\033[1;31mO estacionamento fecha às 22:00!\033[m")
             continue
+        metodo_banco.entrada_veiculos(placa, modelo, cor, horario_entrada)
 
-        c.veiculos_estacionados.append({
-            "placa": placa,
-            "modelo": modelo,
-            "cor": cor,
-            "entrada": horario,
-        })
-        c.total_entradas += 1
+        quantidade = metodo_banco.contar_veiculos_estacionados()
 
-        print("\n===== Situação \033[1;37mSmart\033[m\033[1;34mPark\033[m =====")
         print(f"Vagas máximas: {c.VAGAS_MAXIMAS}")
-        print(f"Vagas ocupadas: {c.vagas_ocupadas()}")
-        print(f"Vagas disponíveis: {c.vagas_disponiveis()}")
+        print(f"Vagas ocupadas: {quantidade}")
+        print(f"Vagas disponíveis: {c.VAGAS_MAXIMAS - quantidade}")
 
         if c.vagas_disponiveis() == 0:
             print("\n\033[1;30mOps... Vagas esgotadas!\033[m\n")
@@ -89,48 +88,54 @@ def perguntar_continuar():
 
 # OPÇÃO 2 (SAÍDA DE VEÍCULOS)
 def saida_veiculos():
-    if c.vagas_ocupadas() == 0:
-        print("\n\033[1;31mNão existem veículos estacionados! "
-              "Não é possível registrar uma saída!\033[m")
-        return
 
     print("\n\033[32m-> SAÍDA DE VEÍCULOS SELECIONADO\033[m\n")
 
+    metodo_banco.mostrar_veiculos()
+
     placa = input("Digite a placa do veículo: ").strip().upper()
-    veiculo = buscar_veiculo(placa)
+
+    veiculo = metodo_banco.buscar_veiculos(placa)
+
     if veiculo is None:
         print("\033[1;31mVeículo não encontrado no estacionamento!\033[m")
         return
 
-    print(f"Veículo: {veiculo['modelo']} {veiculo['cor']}")
-    print(f"Entrada registrada às {formatar_horario(veiculo['entrada'])}")
+    print(f"\nVeículo: {veiculo['modelo']} {veiculo['cor']}")
+    print(f"Placa: {veiculo['placa']}")
+
+    horario_entrada = veiculo["horario_entrada"]
+    horario_entrada = horario_entrada.seconds / 3600
+
+    print(f"Entrada registrada às {formatar_horario(horario_entrada)}")
 
     horario_saida = ler_horario("Horário de saída (HH:MM): ")
+
     if horario_saida is None:
         return
-    if horario_saida <= veiculo["entrada"]:
+
+    if horario_saida <= horario_entrada:
         print("\033[1;31mA saída precisa ser depois da entrada!\033[m")
         return
-    if horario_saida > c.FECHAMENTO:
+
+    if horario_saida > 22:
         print("\033[1;31mO estacionamento fecha às 22:00!\033[m")
         return
 
-    tempo_total = horario_saida - veiculo["entrada"]
-    tempo_cobrado = max(tempo_total, 1)   # cobrança mínima de 1 hora
+    tempo_total = horario_saida - horario_entrada
+    tempo_cobrado = max(tempo_total, 1)
     valor = tempo_cobrado * c.TARIFA_HORA
 
-    # só chega aqui se todas as validações passaram
-    c.veiculos_estacionados.remove(veiculo)
+    metodo_banco.saida_veiculos(formatar_horario(horario_saida), placa)
+
     c.total_saidas += 1
     c.faturamento += valor
 
-    print("\n=====================================")
-    print("Muito obrigado. Volte sempre!")
-    print(f"Tempo de permanência: {tempo_total:.2f} h")
-    print(f"Valor: R$ {valor:.2f}")
-    print("=====================================\n")
-    print("======== \033[1;37mSituação\033[m \033[1;37mSmart\033[m\033[1;34mPark\033[m =========")
-    print("\033[1;32mUma vaga foi liberada!\033[m")
-    print(f"Vagas ocupadas: {c.vagas_ocupadas()}")
-    print(f"Vagas disponíveis: {c.vagas_disponiveis()}")
-    print("=====================================\n")
+    print("\n========== \033[1;31mRESUMO DA SAÍDA\033[m ==========")
+    print(f"Veículo: {veiculo['modelo']}")
+    print(f"Placa: {placa}")
+    print(f"Horário de entrada: {formatar_horario(horario_entrada)}")
+    print(f"Horário de saída: {formatar_horario(horario_saida)}")
+    print(f"Tempo de permanência: {tempo_total:.2f} horas")
+    print(f"Valor a pagar: R$ {valor:.2f}")
+    print("=====================================")

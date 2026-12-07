@@ -1,8 +1,11 @@
+from datetime import datetime
+
 # ===== CONSTANTES =====
 VAGAS_MAXIMAS = 20
 TARIFA_HORA = 5.00
-ABERTURA = 6.0
-FECHAMENTO = 22.0
+quantidade_carros: int
+ABERTURA = datetime.strptime("6:00", "%H:%M").time()
+FECHAMENTO = datetime.strptime("22:00", "%H:%M").time()
 
 # ===== ESTADO DO SISTEMA =====
 veiculos_estacionados = []   # lista de dicionários: placa, modelo, cor, entrada
